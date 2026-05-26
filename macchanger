@@ -1,0 +1,65 @@
+#!/bin/bash
+
+# Simple MAC Address Changer
+# Author: Your Name
+
+# Check if running as root
+if [[ $EUID -ne 0 ]]; then
+    echo "[!] Please run as root."
+    exit 1
+fi
+
+# Check if macchanger is installed
+if ! command -v macchanger &> /dev/null; then
+    echo "[!] macchanger is not installed."
+    echo "Install it with: sudo apt install macchanger"
+    exit 1
+fi
+
+# Show interfaces
+echo "Available network interfaces:"
+ip -o link show | awk -F': ' '{print $2}'
+
+echo
+read -p "Enter interface name: " interface
+
+# Verify interface exists
+if ! ip link show "$interface" &> /dev/null; then
+    echo "[!] Interface does not exist."
+    exit 1
+fi
+
+echo
+echo "1) Set Random MAC Address"
+echo "2) Restore Original MAC Address"
+echo
+read -p "Choose an option [1-2]: " option
+
+# Bring interface down
+ip link set dev "$interface" down
+
+case $option in
+    1)
+        echo "[*] Changing MAC address..."
+        macchanger -r "$interface"
+        ;;
+    2)
+        echo "[*] Restoring original MAC address..."
+        macchanger -p "$interface"
+        ;;
+    *)
+        echo "[!] Invalid option."
+        ip link set dev "$interface" up
+        exit 1
+        ;;
+esac
+
+# Bring interface back up
+ip link set dev "$interface" up
+
+echo
+echo "[+] Current MAC Address:"
+macchanger -s "$interface"
+
+echo
+echo "[+] Operation completed."
